@@ -50,6 +50,7 @@ Each run ends in one release named like `5.10.274-Melt-Rebase-20261115_1852`. As
 - `scripts/ak3-modules.sh` — edits the prebuilt module package in AnyKernel3 so it matches what the patches changed
 - `scripts/statx-fix.sh` — takes the 5.10.276 `vfs_statx()` error check out before the SUSFS patch runs and puts it back afterwards
 - `scripts/ksu-susfs-fit.sh` — applies SUSFS's KernelSU-side patch, pinning KernelSU to the newest commit the patch still fits if main has moved on
+- `scripts/susfs-patch.sh` — applies the main SUSFS patch, fixing up the `scripts/kallsyms.c` hunk this tree's token-indexed kallsyms backport no longer matches
 - `patches/melt-blessing/` — 5.10 ports of three Melt-Blessing patches, used when the upstream version targets newer code
 - `patches/upstream/` — the upstream `fs/stat.c` change that `statx-fix.sh` lifts
 - `configs/droidspaces-gki.config` — config fragment appended for DroidSpaces builds
@@ -59,6 +60,7 @@ Each run ends in one release named like `5.10.274-Melt-Rebase-20261115_1852`. As
 - AnyKernel3 comes from my fork (`yudharn/AnyKernel3`, branch `Anykernel3`). It ships prebuilt vendor modules. `ak3-modules.sh` drops `zram.ko` and `zsmalloc.ko` when ZBlock builds them into the image, drops the KShrink modules, and swaps in a rebuilt `msm_kgsl.ko`.
 - DroidSpaces only gets its config fragment when both kABI patches (SYSVIPC and POSIX mqueue) are confirmed in the tree. Without them the extra IPC options can bootloop, so the workflow skips DroidSpaces for that run and says so in the log.
 - 5.10.276 added an error check in `vfs_statx()` exactly where the SUSFS `fs/stat.c` hunk expects to land, which made the SUSFS patch fail. The build lifts that hunk out, applies SUSFS, then restores it. If the function doesn't look the way the script expects after patching, it warns and leaves the check out instead of failing the build.
+- The SUSFS patch hides its symbols through `scripts/kallsyms.c`, and its hunk for that file is written against stock 5.10. This tree carries the token-indexed kallsyms backport, so the first hunk no longer fits. `susfs-patch.sh` applies the rest, checks that nothing else was rejected, and adds the missing flag and usage string itself. If the patch ever applies as-is, the script just steps out of the way.
 - Official KernelSU needs a KernelSU-side patch before SUSFS hooks into it. That patch targets one specific KernelSU revision, so when KernelSU main is newer the build walks back to the newest commit the patch still applies to, pins the build there and reports the pinned commit in the release. If no recent commit fits, that leg is built without SUSFS and the log says so.
 - GitHub caps a `run:` block that contains `${{ }}` expressions at 21000 characters, and the compile step sits just under that. That's why the inputs and matrix values reach it as env vars (`IN_*`, `KSU_TYPE`, `BUILD_MODE`) instead of inline expressions. Keep it that way when editing.
 - `CONFIG_CFS_BANDWIDTH` and `CONFIG_CGROUP_PIDS` are left out of the config fragment on purpose. They change exported symbol CRCs, and stock vendor modules stop loading.
